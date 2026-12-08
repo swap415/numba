@@ -1,0 +1,13 @@
+name: exp-d paths caller
+
+on:
+  pull_request:
+    paths:
+      - gha-label-exp/match/**
+
+permissions:
+  contents: read
+
+jobs:
+  call:
+    uses: ./.github/workflows/exp-d-reusable.yml

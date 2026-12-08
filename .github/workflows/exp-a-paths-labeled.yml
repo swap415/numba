@@ -1,0 +1,20 @@
+name: exp-a paths+labeled (trigger-level paths)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - gha-label-exp/match/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report
+        run: |
+          echo "A build ran"
+          echo "action=${{ github.event.action }} label=${{ github.event.label.name }}"
+          echo "pr_labels=${{ join(github.event.pull_request.labels.*.name, ',') }}"

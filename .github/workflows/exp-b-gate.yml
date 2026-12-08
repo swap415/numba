@@ -1,0 +1,45 @@
+name: exp-b gate job (no trigger paths)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      match: ${{ steps.filter.outputs.match }}
+    steps:
+      - name: Check changed files against paths
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          echo "$files"
+          if echo "$files" | grep -qE '^gha-label-exp/match/'; then
+            echo "match=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "match=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: changes
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'run-ci') ||
+      (github.event.action != 'labeled' &&
+       (needs.changes.outputs.match == 'true' ||
+        contains(github.event.pull_request.labels.*.name, 'run-ci')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report
+        run: |
+          echo "B build ran"
+          echo "action=${{ github.event.action }} label=${{ github.event.label.name }}"
+          echo "paths_match=${{ needs.changes.outputs.match }}"
+          echo "pr_labels=${{ join(github.event.pull_request.labels.*.name, ',') }}"

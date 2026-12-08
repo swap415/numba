@@ -1,0 +1,13 @@
+name: exp-d reusable build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "D reusable build ran (caller event=${{ github.event_name }} action=${{ github.event.action }})"
