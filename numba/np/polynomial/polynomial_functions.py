@@ -278,6 +278,21 @@ def poly_polyval(x, c, tensor=True):
         msg = 'The argument "tensor" must be boolean'
         raise errors.RequireLiteralValue(msg)
 
+    if all(isinstance(a, types.Array) and a.ndim == 1 and a.layout == 'C'
+           and a.dtype == types.float64 for a in (x, c)):
+        def impl(x, c, tensor=True):
+            if len(c) == 0:
+                raise IndexError(
+                    "index -1 is out of bounds for axis 0 with size 0")
+            # Keep x * 0 for signed zeros, infinities and NaNs.
+            y = c[-1] + x * 0
+            for i in range(len(c) - 2, -1, -1):
+                for j in range(len(x)):
+                    y[j] = c[i] + y[j] * x[j]
+            return y
+
+        return impl
+
     res_dtype = _poly_result_dtype(c, x)
 
     # Simulate new_shape = (1,) * np.ndim(x) in the general case

@@ -6,6 +6,7 @@ from numpy.polynomial import polynomial as poly
 from numpy.polynomial import polyutils as pu
 
 from numba import jit, njit
+from numba.core.runtime import rtsys
 from numba.np.numpy_support import numpy_version
 from numba.tests.support import (TestCase, needs_lapack,
                                  EnableNRTStatsMixin, MemoryLeakMixin)
@@ -424,12 +425,39 @@ class TestPolynomial(MemoryLeakMixin, TestCase):
             self.assertPreciseEqual(pyfunc3T(x, c), cfunc3T(x, c))
             self.assertPreciseEqual(pyfunc3F(x, c), cfunc3F(x, c))
 
+    def test_poly_polyval_float64_vectors(self):
+        xs = (np.empty(0), np.linspace(-1, 1, 33),
+              np.array([-0., 0., -np.inf, np.inf, np.nan]))
+        cs = (np.array([-0.]), np.array([1., -2., 0., 3.]))
+        for pyfunc in (polyval2, polyval3T, polyval3F):
+            cfunc = jit(pyfunc)
+            for x, c in product(xs, cs):
+                with np.errstate(invalid='ignore'):
+                    expected = pyfunc(x, c)
+                self.assertPreciseEqual(cfunc(x, c), expected)
+
+    def test_poly_polyval_allocations(self):
+        cfunc = jit(polyval2)
+        x = np.linspace(-1, 1, 33)
+        c = np.arange(33.)
+        cfunc(x, c)  # Compile before measuring.
+
+        def allocations(coeffs):
+            before = rtsys.get_allocation_stats().alloc
+            cfunc(x, coeffs)
+            return rtsys.get_allocation_stats().alloc - before
+
+        self.assertEqual(allocations(c[:2]), allocations(c))
+
     def test_poly_polyval_exception(self):
         cfunc2 = njit(polyval2)
         cfunc3T = njit(polyval3T)
         cfunc3F = njit(polyval3F)
 
         self.disable_leak_check()
+
+        with self.assertRaises(IndexError):
+            cfunc2(np.arange(3.), np.empty(0))
 
         with self.assertRaises(TypingError) as raises:
             cfunc2(3, "abc")
